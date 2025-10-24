@@ -1,0 +1,212 @@
+import pandas as pd
+import numpy as np
+import networkx as nx
+import matplotlib.pyplot as plt
+from pathlib import Path
+
+#DATA
+data = [
+    # --- Travis Scott---
+    ("SICKO MODE", "Travis Scott", "Drake", 2500, 2018, "Trap"),
+    ("FE!N", "Travis Scott", "Playboi Carti", 600, 2023, "Experimental Trap"),
+    ("goosebumps", "Travis Scott", "Kendrick Lamar", 2000, 2016, "Trap"),
+    ("90210", "Travis Scott", "Kacy Hill", 500, 2015, "Psychedelic Rap"),
+    ("FRANCHISE", "Travis Scott", "Young Thug, M.I.A.", 700, 2020, "Trap"),
+    ("HIGHEST IN THE ROOM (Remix)", "Travis Scott", "ROSALÍA, Lil Baby", 900, 2019, "Trap"),
+
+    # --- Drake---
+    ("One Dance", "Drake", "Wizkid, Kyla", 3200, 2016, "Dancehall Rap"),
+    ("Jimmy Cooks", "Drake", "21 Savage", 1200, 2022, "Trap"),
+    ("Laugh Now Cry Later", "Drake", "Lil Durk", 1500, 2020, "Melodic Rap"),
+    ("Way 2 Sexy", "Drake", "Future, Young Thug", 1100, 2021, "Trap"),
+    ("Girls Want Girls", "Drake", "Lil Baby", 900, 2021, "Melodic Rap"),
+
+    # --- 21 Savage---
+    ("Rich Flex", "21 Savage", "Drake", 1000, 2022, "Trap"),
+    ("a lot", "21 Savage", "J. Cole", 900, 2018, "Conscious Trap"),
+    ("X", "21 Savage", "Future", 800, 2016, "Trap"),
+    ("Mr. Right Now", "21 Savage, Metro Boomin", "Drake", 700, 2020, "Trap"),
+    ("Redrum (Remix)", "21 Savage", "Central Cee", 450, 2024, "UK Drill"),
+
+    # --- Gunna---
+    ("fukumean (Remix)", "Gunna", "Lil Uzi Vert", 500, 2023, "Melodic Trap"),
+    ("Pushin P", "Gunna", "Future, Young Thug", 1000, 2022, "Trap"),
+    ("Oh Okay", "Gunna", "Young Thug, Lil Baby", 500, 2018, "Trap"),
+    ("DOLLAZ ON MY HEAD", "Gunna", "Young Thug", 700, 2020, "Trap"),
+    ("Back At It", "Gunna", "Lil Baby", 300, 2020, "Trap"),
+
+    # --- Don Toliver---
+    ("Lemonade", "Internet Money", "Don Toliver, Gunna, NAV", 2000, 2020, "Melodic Trap"),
+    ("Private Landing", "Don Toliver", "Justin Bieber, Future", 500, 2023, "Melodic Trap"),
+    ("Had Enough", "Don Toliver", "Quavo, Offset", 300, 2019, "Trap"),
+    ("Do It Right (Remix)", "Don Toliver", "Tiësto", 350, 2023, "Funk/Trap"),
+    ("Company (Remix)", "Don Toliver", "SZA", 300, 2021, "R&B Trap"),
+
+    # --- Lil Wayne---
+    ("Lollipop", "Lil Wayne", "Static Major", 1900, 2008, "Pop Rap"),
+    ("6 Foot 7 Foot", "Lil Wayne", "Cory Gunz", 900, 2011, "Trap"),
+    ("Mona Lisa", "Lil Wayne", "Kendrick Lamar", 1100, 2018, "Storytelling Rap"),
+    ("Love Me", "Lil Wayne", "Drake, Future", 1000, 2013, "Trap"),
+    ("Right Above It", "Lil Wayne", "Drake", 800, 2010, "Trap"),
+    ("Mirror", "Lil Wayne", "Bruno Mars", 1100, 2011, "Melodic Rap"),
+
+    # --- NAV---
+    ("Tap", "NAV", "Meek Mill", 500, 2019, "Trap"),
+    ("Turks", "NAV", "Gunna, Travis Scott", 900, 2020, "Trap"),
+    ("Wanted You", "NAV", "Lil Uzi Vert", 600, 2017, "Melodic Trap"),
+    ("Some Way", "NAV", "The Weeknd", 700, 2017, "Melodic Rap"),
+    ("Champion", "NAV", "Travis Scott", 800, 2018, "Trap"),
+    ("Never Sleep", "NAV", "Lil Baby, Travis Scott", 500, 2022, "Trap"),
+    ("Dead Shot", "NAV", "Lil Uzi Vert", 400, 2022, "Melodic Trap"),
+    ("Minute", "NAV", "Playboi Carti, Offset", 350, 2018, "Trap"),
+
+    # --- Metro Boomin---
+    ("Superhero (Heroes & Villains)", "Metro Boomin", "Future, Chris Brown", 900, 2022, "Trap"),
+    ("Creepin’", "Metro Boomin", "The Weeknd, 21 Savage", 2000, 2022, "Trap/Pop Rap"),
+    ("Too Many Nights", "Metro Boomin", "Don Toliver, Future", 800, 2022, "Melodic Trap"),
+    ("Trance", "Metro Boomin", "Travis Scott, Young Thug", 700, 2022, "Trap"),
+
+    # --- Lil Baby---
+    ("Drip Too Hard", "Lil Baby", "Gunna", 2100, 2018, "Melodic Trap"),
+    ("Yes Indeed", "Lil Baby", "Drake", 1600, 2018, "Trap"),
+
+    # --- Future---
+    ("Life Is Good", "Future", "Drake", 1900, 2020, "Trap"),
+    ("WAIT FOR U", "Future", "Drake, Tems", 1500, 2022, "Melodic Rap"),
+
+    # --- Young Thug---
+    ("Hot", "Young Thug", "Gunna", 600, 2019, "Trap"),
+    ("The London", "Young Thug", "J. Cole, Travis Scott", 1200, 2019, "Trap"),
+]
+
+
+df = pd.DataFrame(data, columns=["Track","Main_Artist","Featured_Artists","Streams_M","Year","Subgenre"])
+print("Dataset preview:")
+display(df.head(10))
+
+#NORMALIZE MULTI-ARTIST CREDITs
+def split_rows(row):
+    mains = [m.strip() for m in str(row["Main_Artist"]).split(",") if m.strip()]
+    feats = [f.strip() for f in str(row["Featured_Artists"]).split(",") if f.strip()]
+    if not feats:
+        return [(row["Track"], m, None, row["Streams_M"], row["Year"], row["Subgenre"]) for m in mains]
+    out = []
+    for m in mains:
+        for f in feats:
+            out.append((row["Track"], m, f, row["Streams_M"], row["Year"], row["Subgenre"]))
+    return out
+
+long = []
+for _, r in df.iterrows():
+    long.extend(split_rows(r))
+df_long = pd.DataFrame(long, columns=["Track","Main","Feature","Streams_M","Year","Subgenre"])
+
+print("\nLong-format (one collab per (Main, Feature)):")
+display(df_long.head(12))
+
+# FEATURE-FOCUSED SUMMARY
+feat_summary = (df_long.dropna(subset=["Feature"])
+                .groupby("Feature", as_index=False)
+                .agg(TotalStreams_M=("Streams_M","sum"),
+                     MeanStreams_M=("Streams_M","mean"),
+                     NumFeatures=("Track","count"))
+                .sort_values(["TotalStreams_M","NumFeatures"], ascending=False))
+print("\nTop featured artists by total streams:")
+display(feat_summary.head(12))
+
+# BUILD WEIGHTED COLLAB GRAPH
+G = nx.Graph()
+for _, r in df_long.dropna(subset=["Feature"]).iterrows():
+    u, v, w = r["Main"], r["Feature"], r["Streams_M"]
+    if G.has_edge(u, v):
+        G[u][v]["weight"] += w
+        G[u][v]["count"]  += 1
+    else:
+        G.add_edge(u, v, weight=w, count=1)
+
+print(f"\nGraph: {G.number_of_nodes()} artists, {G.number_of_edges()} edges")
+
+# CENTRALITY / IMPORTANCE
+weighted_degree = dict(G.degree(weight="weight"))
+degree = dict(G.degree())
+pagerank = nx.pagerank(G, weight="weight", alpha=0.85)
+betweenness = nx.betweenness_centrality(G, weight="weight", normalized=True)
+
+centrality = pd.DataFrame({
+    "Artist": list(G.nodes()),
+    "Degree": [degree[a] for a in G.nodes()],
+    "WeightedDegree_StreamsM": [weighted_degree[a] for a in G.nodes()],
+    "PageRank": [pagerank[a] for a in G.nodes()],
+    "Betweenness": [betweenness[a] for a in G.nodes()],
+}).merge(feat_summary, left_on="Artist", right_on="Feature", how="left").drop(columns=["Feature"])
+
+centrality = centrality.fillna({"TotalStreams_M":0, "MeanStreams_M":0, "NumFeatures":0}) \
+                       .sort_values(["TotalStreams_M","WeightedDegree_StreamsM","PageRank"], ascending=False)
+
+print("\nArtist centrality (feature influence emphasized):")
+display(centrality.head(15))
+
+#SIMPLE RECOMMENDER
+def recommend_features(top_k=10, min_features=1):
+    cand = centrality[centrality["NumFeatures"] >= min_features].copy()
+    # Blend: TotalStreams (60%), PageRank (30%), MeanStreams (10%)
+    cand["Score"] = 0.6 * (cand["TotalStreams_M"] / (cand["TotalStreams_M"].max() or 1)) \
+                    + 0.3 * (cand["PageRank"] / (cand["PageRank"].max() or 1)) \
+                    + 0.1 * (cand["MeanStreams_M"] / (cand["MeanStreams_M"].max() or 1))
+    return cand.sort_values(["Score","TotalStreams_M","PageRank"], ascending=False).head(top_k)[
+        ["Artist","NumFeatures","TotalStreams_M","MeanStreams_M","PageRank","Score"]
+    ]
+
+print("\nRecommended featured artists (overall):")
+display(recommend_features(top_k=10, min_features=1))
+
+#VISUALS
+# (A) Bar chart — Top Featured Artists by Total Streams
+top_feat = feat_summary.head(12)
+plt.figure(figsize=(10,5))
+plt.bar(top_feat["Feature"], top_feat["TotalStreams_M"])
+plt.xticks(rotation=45, ha="right")
+plt.ylabel("Total Streams (Millions)")
+plt.title("Top Featured Artists by Cumulative Streams on Rap Hits")
+plt.tight_layout()
+plt.show()
+
+# (B) Network view — Node size = Total Streams across collaborations
+
+plt.figure(figsize=(14,10))
+pos = nx.spring_layout(G, seed=7, k=1.2, iterations=200)
+
+# Compute total streams per artist (sum of edge weights)
+artist_streams = {n: sum(data["weight"] for _, _, data in G.edges(n, data=True)) for n in G.nodes()}
+
+max_streams = max(artist_streams.values()) if artist_streams else 1
+node_sizes = [artist_streams[n] / max_streams * 6000 for n in G.nodes()]
+
+# Draw the network
+nx.draw_networkx(
+    G,
+    pos=pos,
+    with_labels=True,
+    node_size=node_sizes,
+    node_color="lightcoral",
+    edge_color="gray",
+    font_size=9
+)
+
+plt.title("Rap Collaboration Network\n(Node size = Total Streams, Edge weight = Streams per Collab)", fontsize=14, fontweight="bold")
+plt.axis("off")
+plt.show()
+
+
+#SAVE OUTPUTS
+Path("out").mkdir(exist_ok=True)
+df.to_csv("out/rap_hits_dataset.csv", index=False)
+df_long.to_csv("out/rap_hits_long.csv", index=False)
+centrality.to_csv("out/rap_artist_centrality.csv", index=False)
+
+edge_rows = [
+    {"Artist_U": u, "Artist_V": v, "TotalStreams_M": data.get("weight", 0), "CollabCount": data.get("count", 1)}
+    for u, v, data in G.edges(data=True)
+]
+pd.DataFrame(edge_rows).to_csv("out/rap_weighted_edges.csv", index=False)
+print("Saved: out/rap_hits_dataset.csv, out/rap_hits_long.csv, out/rap_artist_centrality.csv, out/rap_weighted_edges.csv")
